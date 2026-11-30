@@ -181,6 +181,23 @@
         M++; Mpo += y; MpoC += G2[c]; Mw += w; Mwpo += w * y;
         for (let g = 0; g < G; g++) { const s = split[g][(c >> g) & 1]; s.n++; s.po += y; s.w += w; s.wpo += w * y; }
       }
+      // smallest points-for lead the team holds over a team it's tied with, in combinations that only a tiebreak decides
+      const tieGap = (ok, Y1, Y2) => {
+        const x = P.teams.indexOf(t), n = P.teams.length, idx = Object.fromEntries(P.teams.map((q, i) => [q.rid, i]));
+        const ga = P.games.map((g) => idx[g.a]), gb = P.games.map((g) => idx[g.b]), W = new Int16Array(n);
+        let best = null;
+        for (let c = 0; c < N; c++) {
+          if (!ok(c) || !Y1[c] || Y2[c]) continue;
+          for (let i = 0; i < n; i++) W[i] = P.teams[i].w2;
+          for (let g = 0; g < G; g++) W[(c >> g) & 1 ? gb[g] : ga[g]] += 2;
+          for (let i = 0; i < n; i++) {
+            if (i === x || W[i] !== W[x] || P.teams[i].pf >= t.pf) continue;
+            const gap = t.pf - P.teams[i].pf;
+            if (!best || gap < best.gap) best = { gap, rid: P.teams[i].rid };
+          }
+        }
+        return best;
+      };
       let explorer;
       if (kSel != null || lockE.length) {
         const lockList = lockE.map(([g, v]) => { const gm = P.games[g]; return `<button type="button" class="scn-lock" data-unlock="${g}" title="Remove this result">Wk ${gm.w}: ${nm(winnerOf(gm, v))} beat ${nm(winnerOf(gm, 1 - v))} ✕</button>`; }).join("");
@@ -198,7 +215,8 @@
           <div class="scn-goal" role="group" aria-label="Goal"><button type="button" data-goal="po" aria-pressed="${goal === "po"}">Playoffs</button><button type="button" data-goal="bye" aria-pressed="${goal === "bye"}">Bye</button></div></header>
           ${lockList ? `<div class="scn-locks"><span class="muted">Locked in:</span> ${lockList}<button type="button" class="btn-ghost" data-clear>Clear</button></div>` : ""}
           ${!Mpo ? `<p class="scn-verdict is-bad"><b>No combination on this path gets ${esc(t.name)} ${goalIn}.</b>${lockE.length ? " Remove a locked result to back up." : ""}</p>`
-            : Mpo === M ? `<p class="scn-verdict is-good"><b>Every combination on this path gets ${esc(t.name)} ${goalIn}.</b></p>`
+            : Mpo === M ? (MpoC === M ? `<p class="scn-verdict is-good"><b>Every combination on this path gets ${esc(t.name)} ${goalIn}</b>, no tiebreak needed.</p>`
+              : (() => { const tg = tieGap(match, G1, G2); return `<p class="scn-verdict is-good"><b>Every combination on this path gets ${esc(t.name)} ${goalIn} on points.</b> ${n0(M - MpoC)} of the ${n0(M)} come down to a tie on record, broken by points for as they stand now${tg ? `. The closest call: ${esc(t.name)} lead ${nm(tg.rid)} by <b>${f1(tg.gap)}</b> points` : ""}. Lose those ties and it's ${n0(MpoC)} of ${n0(M)}.</p>`; })())
             : must.length ? `<div class="scn-must"><b>Every way to ${goal === "bye" ? "the bye" : "the playoffs"} on this path needs all of these:</b><ol>${must.map((s) => `<li>Wk ${s.g.w}: <b>${nm(s.w)}</b> beat ${nm(s.l)}</li>`).join("")}</ol></div>`
             : `<p class="howto">No single result is required on this path: there is more than one way to ${goal === "bye" ? "the bye" : "the playoffs"}.</p>`}
           ${Mpo && Mpo < M ? `<p class="howto" style="margin-top:14px">Every game left on this path, biggest swing first. Bars show the share of this path's combinations that get ${esc(t.name)} ${goalIn}; "model" weights each combination by how likely its results are. Tap a result to lock it and follow that branch.</p>
