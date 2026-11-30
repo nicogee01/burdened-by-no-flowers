@@ -11,31 +11,38 @@
   const MAX_GAMES = 20;
   const phi = (z) => { const s = Math.sign(z), x = Math.abs(z), t = 1 / (1 + 0.3275911 * x); return 0.5 * (1 + s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x))); };
 
-  function prepare(cfg, useLive) {
+  const gkey = (g) => `${g.a}-${g.b}`;
+  // picks: { "a-b": "a" | "b" | "open" } for each game of the week in progress
+  function prepare(cfg, picks) {
     const teams = cfg.teams.map((t) => ({ rid: t.rid, name: t.name, div: t.div, w2: 2 * t.w + (t.t || 0), l: t.l, t: t.t || 0, pf: t.pf, mine: t.rid === cfg.myRid }));
     const T = Object.fromEntries(teams.map((t) => [t.rid, t]));
     let from = cfg.done + 1, liveNote = "";
-    const L = cfg.live;
-    if (useLive && liveReady(cfg)) {
+    const L = cfg.live, liveGames = [];
+    if (liveReady(cfg)) {
+      let set = 0;
       L.games.forEach((g) => {
         const a = T[g.a], b = T[g.b];
         if (!a || !b) return;
-        const aw = g.pA >= 0.5;
+        const v = (picks || {})[gkey(g)] || "open";
+        if (v === "open") { liveGames.push({ w: L.week, a: g.a, b: g.b, pA: g.pA, live: true }); return; }
+        set++;
+        const aw = v === "a";
         (aw ? a : b).w2 += 2; (aw ? b : a).l += 1;
-        a.pf += (L.teams[g.a] || {}).proj || 0; b.pf += (L.teams[g.b] || {}).proj || 0;
       });
+      // once any result is set, points for include everyone's projected final (it gets scored either way)
+      if (set) teams.forEach((t) => { t.pf += (L.teams[t.rid] || {}).proj || 0; });
       from = L.week + 1;
-      liveNote = `Week ${L.week} is counted as finishing exactly on projection (each game goes to the team projected to win, and points for include the projected finals). `;
-    } else if (liveReady(cfg)) {
-      liveNote = `Week ${L.week} is still open: every game in it counts as a win or a loss like the rest. `;
+      liveNote = set === L.games.length ? `Week ${L.week}: every game is set to the result you picked (or the projection), and points for include the projected finals. `
+        : set ? `Week ${L.week}: ${set} game${set > 1 ? "s are" : " is"} set and ${L.games.length - set} still go${L.games.length - set > 1 ? "" : "es"} both ways; points for include the projected finals. `
+        : `Week ${L.week} is still open: every game in it counts as a win or a loss like the rest. `;
     }
-    const games = cfg.schedule.filter((w) => w.week >= from && w.week <= cfg.regEnd).flatMap((w) => w.pairs.map(([a, b]) => ({ w: w.week, a, b })));
+    const games = [...liveGames, ...cfg.schedule.filter((w) => w.week >= from && w.week <= cfg.regEnd).flatMap((w) => w.pairs.map(([a, b]) => ({ w: w.week, a, b })))];
     const all = cfg.teams.flatMap((t) => t.scores || []);
     const lg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 120;
     const sd = Math.max(all.length ? Math.sqrt(all.reduce((a, b) => a + (b - lg) ** 2, 0) / all.length) : 22, 22);
     const mean = Object.fromEntries(cfg.teams.map((t) => { const sc = t.scores || [], n = sc.length, avg = n ? sc.reduce((a, b) => a + b, 0) / n : lg; return [t.rid, (n * avg + 4 * lg) / (n + 4)]; }));
-    games.forEach((g) => { g.pA = phi((mean[g.a] - mean[g.b]) / (sd * Math.SQRT2)); });
-    return { teams, T, games, from, liveNote, mean };
+    games.forEach((g) => { if (!g.live) g.pA = phi((mean[g.a] - mean[g.b]) / (sd * Math.SQRT2)); });
+    return { teams, T, games, from: liveGames.length ? L.week : from, liveNote, mean };
   }
 
   // seeding for one combination. key[i] = record*1e5 + tiebreak; pfKey decides the Footy points seed.
@@ -103,15 +110,33 @@
   function mount(root, cfg) {
     if (!root) return;
     const share = liveDoneShare(cfg);
-    let useLive = share >= 0.75; // only once the week is basically over
-    let P = prepare(cfg, useLive);
+    const projPicks = () => Object.fromEntries((cfg.live ? cfg.live.games : []).map((g) => [gkey(g), g.pA >= 0.5 ? "a" : "b"]));
+    const openPicks = () => Object.fromEntries((cfg.live ? cfg.live.games : []).map((g) => [gkey(g), "open"]));
+    let picks = share >= 0.75 ? projPicks() : openPicks(); // projections only once the week is basically over
+    let P = prepare(cfg, picks);
     const sel = root.querySelector("select"), out = root.querySelector(".scn-out");
+    let pickBox = null;
+    const drawPicks = () => {
+      if (!pickBox) return;
+      const L = cfg.live, tn = (r) => esc((cfg.teams.find((t) => t.rid === r) || {}).name || r);
+      pickBox.innerHTML = `<header class="scn-wk__head"><div><h3>Week ${L.week} results</h3><p class="panel__sub">${Math.round(share * 100)}% of starters' games are over. Pick a winner to lock a game, or <b>Both</b> to see every route. Percent = live win chance.</p></div>
+        <div class="scn-wk__all"><button type="button" class="btn-ghost" data-all="proj">All projected</button><button type="button" class="btn-ghost" data-all="open">All open</button></div></header>
+        <div class="scn-wk__games">${L.games.map((g) => { const k = gkey(g), v = picks[k] || "open", lt = L.teams;
+          const btn = (val, label, sub) => `<button type="button" data-pick="${k}" data-v="${val}" aria-pressed="${v === val}">${label}${sub ? `<small>${sub}</small>` : ""}</button>`;
+          return `<div class="scn-wk__g ${g.a === cfg.myRid || g.b === cfg.myRid ? "is-own" : ""}">${btn("a", tn(g.a), `${pct(g.pA)} · ${f1((lt[g.a] || {}).now || 0)} now`)}${btn("open", "Both")}${btn("b", tn(g.b), `${pct(1 - g.pA)} · ${f1((lt[g.b] || {}).now || 0)} now`)}</div>`; }).join("")}</div>`;
+    };
     if (liveReady(cfg)) {
-      const tg = document.createElement("label");
-      tg.className = "scn-livetoggle";
-      tg.innerHTML = `<input type="checkbox" ${useLive ? "checked" : ""}> <span>Count week ${cfg.live.week} as finishing on projection <small class="muted">(${Math.round(share * 100)}% of starters' games are over${useLive ? "" : "; turns on by itself at 75%"})</small></span>`;
-      sel.closest("label").after(tg);
-      tg.querySelector("input").addEventListener("change", (e) => { useLive = e.target.checked; P = prepare(cfg, useLive); setLede(); if (done) compute(); });
+      pickBox = document.createElement("article");
+      pickBox.className = "panel scn-wk";
+      sel.closest("label").after(pickBox);
+      drawPicks();
+      pickBox.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-pick]"), all = e.target.closest("[data-all]");
+        if (b) picks[b.dataset.pick] = b.dataset.v;
+        else if (all) picks = all.dataset.all === "proj" ? projPicks() : openPicks();
+        else return;
+        P = prepare(cfg, picks); drawPicks(); setLede(); if (done) compute();
+      });
     }
     sel.innerHTML = [...P.teams].sort((a, b) => b.w2 - a.w2 || b.pf - a.pf).map((t) => `<option value="${t.rid}" ${t.mine ? "selected" : ""}>${esc(t.name)}${t.mine ? " (you)" : ""}</option>`).join("");
     const rec = (t) => `${t.w2 >> 1}–${t.l}${t.t ? "–" + t.t : ""}`;

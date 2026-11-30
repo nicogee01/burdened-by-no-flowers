@@ -368,3 +368,18 @@ tr.is-fa td { background: rgba(230, 196, 122, 0.18); }
 .scn-livetoggle { display: flex; gap: 10px; align-items: flex-start; margin: -6px 0 18px; font-size: 15px; cursor: pointer; }
 .scn-livetoggle input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); flex: none; }
 .scn-livetoggle small { display: block; }
+
+.scn-wk { margin: 0 0 18px; }
+.scn-wk__head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 10px; }
+.scn-wk__head h3 { margin: 0; }
+.scn-wk__all { display: flex; gap: 8px; }
+.scn-wk__games { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px; }
+.scn-wk__g { display: grid; grid-template-columns: 1fr auto 1fr; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; }
+.scn-wk__g.is-own { border-color: var(--accent); }
+.scn-wk__g button { border: 0; background: var(--surface); color: var(--text); font: 600 14px var(--f-body); padding: 8px 10px; min-height: 48px; cursor: pointer; text-align: center; line-height: 1.2; }
+.scn-wk__g button + button { border-left: 1px solid var(--line-2); }
+.scn-wk__g button small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.scn-wk__g button[data-v="open"] { font: 700 12px var(--f-label); letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 12px; }
+.scn-wk__g button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.scn-wk__g button[aria-pressed="true"] small { color: rgba(255, 255, 255, 0.75); }
+@media (max-width: 560px) { .scn-wk__games { grid-template-columns: 1fr; } .scn-wk__g button { font-size: 13px; padding: 8px 6px; } }
