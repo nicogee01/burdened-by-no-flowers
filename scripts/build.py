@@ -324,6 +324,30 @@ def main():
                        "teamBye": bye_of, "rosters": rosters}
 
     out["keepers"] = keepers.build(seasons, players, ME, pinfo)
+    # mock draft pool: Sleeper's own ranking (search_rank) of active players on an NFL team
+    pool = []
+    for pid, p in players.items():
+        pos, rk = p.get("position"), p.get("search_rank")
+        if pos not in ("QB", "RB", "WR", "TE", "K", "DEF") or not p.get("active") or not p.get("team") or not rk or rk >= 9999999:
+            continue
+        name = p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
+        pool.append((rk, {"id": pid, "n": name, "p": pos, "t": p["team"], "a": p.get("age"), "x": p.get("years_exp")}))
+    pool.sort(key=lambda x: x[0])
+    pool = [d for _, d in pool[:340]]
+    # Sleeper doesn't rank defenses: order them by points scored in this league this season
+    dpts = {}
+    for wk in (seasons[-1].get("matchups") or {}).values():
+        for m in wk or []:
+            for pid, pts in (m.get("players_points") or {}).items():
+                if (players.get(pid) or {}).get("position") == "DEF":
+                    dpts[pid] = max(dpts.get(pid, 0), 0) + (pts or 0)
+    defs = [pid for pid, p in players.items() if p.get("position") == "DEF" and p.get("active", True) and p.get("team")]
+    defs.sort(key=lambda pid: -dpts.get(pid, 0))
+    at = 150  # slot defenses into the list around where kickers go
+    for i, pid in enumerate(defs):
+        p = players[pid]
+        pool.insert(min(at + i * 4, len(pool)), {"id": pid, "n": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip() or pid, "p": "DEF", "t": p["team"], "a": None, "x": None})
+    out["mock"] = {"players": pool}
     try:
         out["footy"] = otherleague.build(get, get_url, OTHER_LEAGUE_ID, ME)
     except Exception as e:

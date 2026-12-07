@@ -625,6 +625,8 @@
   $("#resetKeep").addEventListener("click", () => { myKeep = new Set(recommended()); store.set("keep2", [...myKeep]); renderAll(false); });
   B.tabs($("#poolTabs"), ["All", "RB", "WR", "TE", "QB"], "All", (v) => { poolPos = v; poolAndMarket(); });
   renderAll(true);
+  // shared with the mock draft (js/mock.js)
+  B.keeperApi = { K, ME, T, R, rowsFor, slotted, bestThree, keptSets, getSlot: () => slot, pickNo };
 
   // content above an anchor just grew, so land on it again
   const anchor = location.hash.split("/")[2];

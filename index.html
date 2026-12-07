@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=34" />
-  <link rel="stylesheet" href="css/lab.css?v=34" />
-  <link rel="stylesheet" href="css/lab-tools.css?v=34" />
-  <link rel="stylesheet" href="css/redesign.css?v=34" />
+  <link rel="stylesheet" href="css/styles.css?v=35" />
+  <link rel="stylesheet" href="css/lab.css?v=35" />
+  <link rel="stylesheet" href="css/lab-tools.css?v=35" />
+  <link rel="stylesheet" href="css/redesign.css?v=35" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -401,6 +401,7 @@
     <nav class="subnav" aria-label="Keepers sections">
       <a href="#/keepers/mine" data-sub="mine">My keepers</a>
       <a href="#/keepers/targets" data-sub="targets">Targets &amp; trades</a>
+      <a href="#/keepers/mock" data-sub="mock">Mock draft</a>
       <a href="#/keepers/history" data-sub="history">Past keepers</a>
       <a href="#/keepers/how" data-sub="how">How it works</a>
     </nav>
@@ -451,6 +452,46 @@
         <div class="price" id="priceGuide"></div>
         <h3 class="subhead">Past keeper trades, graded</h3>
         <div class="ktrades" id="keeperTrades"></div>
+      </section>
+    </div>
+
+    <!-- Mock draft -->
+    <div class="sub" data-sub="mock" hidden>
+      <section class="section" id="mkRoot" aria-labelledby="mkTitle">
+        <h2 class="subhead" id="mkTitle">Mock draft</h2>
+        <p class="howto">A 2027 snake draft with every team's keepers already on the board, in the round they cost. You pick for your team and the computer drafts for everyone else from Sleeper's rankings, filling each starting spot and leaving kickers and defenses for the last rounds. Your keepers come from <a href="#/keepers/mine">My keepers</a>, and other teams keep their best three. Change any of it under "Draft order &amp; keepers".</p>
+        <div class="kbar mk-bar">
+          <button type="button" class="btn-ghost mk-primary" id="mkGo">Start draft</button>
+          <button type="button" class="btn-ghost" id="mkSim">Sim to my pick</button>
+          <button type="button" class="btn-ghost" id="mkUndo">Undo my last pick</button>
+          <button type="button" class="btn-ghost" id="mkReset">Restart</button>
+          <label class="select"><span>Speed</span><select id="mkSpeed"><option value="700">Slow</option><option value="300">Normal</option><option value="60">Fast</option></select></label>
+          <label class="select"><span>I pick for</span><select id="mkControl"><option value="me">My team</option><option value="all">Every team</option></select></label>
+        </div>
+        <p class="mk-status" id="mkStatus" aria-live="polite"></p>
+        <details class="panel disclose mk-setup"><summary>Draft order &amp; keepers</summary>
+          <div class="mk-setup__in">
+            <div class="kbar"><button type="button" class="btn-ghost" id="mkDefaults">Reset to predicted</button><button type="button" class="btn-ghost" id="mkShuffle">Random order</button></div>
+            <p class="howto">The order starts from 2026's slots, with you at the slot picked under My keepers. Tap a player to keep or drop him (3 max per team). The round shown is where his keeper pick lands.</p>
+            <div class="mk-order" id="mkOrder"></div>
+            <div class="mk-keep" id="mkKeep"></div>
+          </div>
+        </details>
+        <div class="mk-wrap"><div class="mk-board" id="mkBoard" style="--t:10"></div></div>
+        <div class="mk-low">
+          <article class="panel mk-panel">
+            <header class="panel__head"><h3>Available players</h3><p class="panel__sub">Sleeper rank · keeper-model WAR where we have it</p></header>
+            <div class="mk-filters"><div class="seg" role="tablist" aria-label="Position" id="mkPos"></div><input type="search" id="mkSearch" placeholder="Search players" aria-label="Search players" /></div>
+            <ol class="mk-list" id="mkAvail"></ol>
+          </article>
+          <article class="panel mk-panel">
+            <header class="panel__head"><h3>Roster</h3><label class="select"><span class="sr-only">Team</span><select id="mkRosterTeam"></select></label></header>
+            <div class="mk-roster" id="mkRoster"></div>
+          </article>
+        </div>
+        <h2 class="subhead" id="mkSumTitle">Starting lineups so far</h2>
+        <p class="howto">Each team's best QB, 2 RB, 2 WR, TE and 2 flex by Sleeper rank. A lower average rank is a stronger lineup on paper.</p>
+        <div id="mkSum"></div>
       </section>
     </div>
 
@@ -658,7 +699,7 @@
 
   <div class="tooltip" id="tip" role="status" hidden></div>
 
-  <script src="data/site-data.js?v=34"></script>
-  <script src="js/live.js?v=34" data-v="34"></script>
+  <script src="data/site-data.js?v=35"></script>
+  <script src="js/live.js?v=35" data-v="35"></script>
 </body>
 </html>
