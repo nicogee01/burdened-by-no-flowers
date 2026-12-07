@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=35" />
-  <link rel="stylesheet" href="css/lab.css?v=35" />
-  <link rel="stylesheet" href="css/lab-tools.css?v=35" />
-  <link rel="stylesheet" href="css/redesign.css?v=35" />
+  <link rel="stylesheet" href="css/styles.css?v=36" />
+  <link rel="stylesheet" href="css/lab.css?v=36" />
+  <link rel="stylesheet" href="css/lab-tools.css?v=36" />
+  <link rel="stylesheet" href="css/redesign.css?v=36" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -459,7 +459,7 @@
     <div class="sub" data-sub="mock" hidden>
       <section class="section" id="mkRoot" aria-labelledby="mkTitle">
         <h2 class="subhead" id="mkTitle">Mock draft</h2>
-        <p class="howto">A 2027 snake draft with every team's keepers already on the board, in the round they cost. You pick for your team and the computer drafts for everyone else from Sleeper's rankings, filling each starting spot and leaving kickers and defenses for the last rounds. Your keepers come from <a href="#/keepers/mine">My keepers</a>, and other teams keep their best three. Change any of it under "Draft order &amp; keepers".</p>
+        <p class="howto">A 2027 snake draft with every team's keepers already on the board, in the round they cost. You pick for your team and the computer drafts for everyone else from Sleeper's rankings, filling each starting spot and leaving kickers and defenses for the last rounds. Your keepers come from <a href="#/keepers/mine">My keepers</a>, and other teams keep their best three. Change any of it under "Draft order &amp; keepers". Tap any spot on the board to put a specific player there; the computer drafts around it.</p>
         <div class="kbar mk-bar">
           <button type="button" class="btn-ghost mk-primary" id="mkGo">Start draft</button>
           <button type="button" class="btn-ghost" id="mkSim">Sim to my pick</button>
@@ -471,12 +471,17 @@
         <p class="mk-status" id="mkStatus" aria-live="polite"></p>
         <details class="panel disclose mk-setup"><summary>Draft order &amp; keepers</summary>
           <div class="mk-setup__in">
-            <div class="kbar"><button type="button" class="btn-ghost" id="mkDefaults">Reset to predicted</button><button type="button" class="btn-ghost" id="mkShuffle">Random order</button></div>
-            <p class="howto">The order starts from 2026's slots, with you at the slot picked under My keepers. Tap a player to keep or drop him (3 max per team). The round shown is where his keeper pick lands.</p>
+            <div class="kbar"><button type="button" class="btn-ghost" id="mkDefaults">Reset to predicted</button><button type="button" class="btn-ghost" id="mkShuffle">Random order</button><button type="button" class="btn-ghost" id="mkClearSet">Clear placed players</button></div>
+            <p class="howto">The order starts by 2026 points for, fewest points picking first. Change any pick with its dropdown. Pick up to 3 keepers per team from the dropdowns. Each option shows the round he costs; if two land in the same round, one slides back a round, and the label shows where he ends up.</p>
             <div class="mk-order" id="mkOrder"></div>
             <div class="mk-keep" id="mkKeep"></div>
           </div>
         </details>
+        <dialog class="mk-dlg" id="mkDlg" aria-labelledby="mkDlgTitle">
+          <div class="mk-dlg__head"><div><h3 id="mkDlgTitle">Pick</h3><p class="muted" id="mkDlgSub"></p></div><button type="button" class="mk-dlg__x" id="mkDlgX" aria-label="Close">×</button></div>
+          <div id="mkDlgBody"><input type="search" id="mkDlgQ" placeholder="Search players" aria-label="Search players" /><ol class="mk-dlg__list" id="mkDlgList"></ol></div>
+          <button type="button" class="btn-ghost" id="mkDlgClear">Clear this spot</button>
+        </dialog>
         <div class="mk-wrap"><div class="mk-board" id="mkBoard" style="--t:10"></div></div>
         <div class="mk-low">
           <article class="panel mk-panel">
@@ -699,7 +704,7 @@
 
   <div class="tooltip" id="tip" role="status" hidden></div>
 
-  <script src="data/site-data.js?v=35"></script>
-  <script src="js/live.js?v=35" data-v="35"></script>
+  <script src="data/site-data.js?v=36"></script>
+  <script src="js/live.js?v=36" data-v="36"></script>
 </body>
 </html>

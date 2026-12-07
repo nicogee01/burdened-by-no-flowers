@@ -15,6 +15,7 @@
   };
   const tname = (rid) => tm(cur, rid).name;
   const lastNm = (n) => { const w = n.split(" "); while (w.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(w[w.length - 1])) w.pop(); return w[w.length - 1]; };
+  const img = (p, cls = "mk-img") => !p ? "" : `<img class="${cls}" loading="lazy" alt="" src="${p.pos === "DEF" ? `https://sleepercdn.com/images/team_logos/nfl/${esc(String(p.team || p.id).toLowerCase())}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${esc(p.id)}.jpg`}" onerror="this.style.visibility='hidden'">`;
   const short = (n) => (n.length > 14 ? n.slice(0, 13) + "…" : n);
 
   // ---------- player pool ----------
@@ -28,21 +29,15 @@
 
   // ---------- setup: order + keepers ----------
   const rids = cur.teams.map((t) => String(t.rid));
-  function defaultOrder() { // last season's slots, with you moved to the slot you picked under My keepers
-    const sl = K.slots[K.season] || {};
-    const o = new Array(T).fill(null);
-    for (const rid of rids) if (sl[rid] && !o[sl[rid] - 1]) o[sl[rid] - 1] = rid;
-    for (const rid of rids) if (!o.includes(rid)) o[o.indexOf(null)] = rid;
-    const want = getSlot() - 1, at = o.indexOf(ME);
-    [o[want], o[at]] = [o[at], o[want]];
-    return o;
+  function defaultOrder() { // fewest points for picks first
+    return [...cur.teams].sort((x, y) => x.pf - y.pf).map((t) => String(t.rid));
   }
   function defaultKeep() {
     const ks = keptSets(), out = {};
     for (const rid of rids) out[rid] = (ks[rid] || []).map((r) => r.id);
     return out;
   }
-  let order = store.get("order", null);
+  let order = store.get("order2", null);
   if (!order || order.length !== T || !rids.every((r) => order.includes(r))) order = defaultOrder();
   let keep = store.get("keep", null) || defaultKeep();
   for (const rid of rids) if (!keep[rid]) keep[rid] = [];
@@ -69,20 +64,26 @@
   let picks = store.get("picks", null);
   let control = store.get("control", "me");
   let speed = store.get("speed", 300);
+  let fixed = store.get("fixed", {}); // pick index -> player id you placed by hand
   let running = false, timer = null;
   function fresh() {
     picks = new Array(NP).fill(null);
     const kp = keeperPicks();
     for (const [i, k] of Object.entries(kp)) picks[i] = k;
+    const kept = new Set(Object.values(kp).map((k) => k.id));
+    for (const [i, id] of Object.entries(fixed)) {
+      if (picks[i] || kept.has(id) || !byId.has(id)) { delete fixed[i]; continue; }
+      picks[i] = { id, rid: ridAt(+i), keeper: false, fixed: true };
+    }
   }
-  if (!picks || picks.length !== NP) fresh();
-  const save = () => { store.set("picks", picks); store.set("order", order); store.set("keep", keep); };
+  if (!picks || picks.length !== NP || !store.get("order2", null)) fresh(); // new default order: start clean
+  const save = () => { store.set("fixed", fixed); store.set("picks", picks); store.set("order2", order); store.set("keep", keep); };
   const nextIdx = () => picks.findIndex((p) => !p);
   const taken = () => new Set(picks.filter(Boolean).map((p) => p.id));
   const available = () => { const t = taken(); return pool.filter((p) => !t.has(p.id)); };
   const mineToPick = (i) => control === "all" || ridAt(i) === ME;
   const teamPicks = (rid) => picks.map((p, i) => (p && p.rid === rid ? { ...p, i } : null)).filter(Boolean);
-  const started = () => picks.some((p) => p && !p.keeper);
+  const started = () => picks.some((p) => p && !p.keeper && !p.fixed);
 
   // ---------- the computer's pick ----------
   function cpuPick(i) {
@@ -92,7 +93,7 @@
     const left = picks.filter((p, j) => j >= i && !p && ridAt(j) === rid).length;
     const need = POS.reduce((a, p) => a + Math.max(0, NEED[p] - have[p]), 0);
     let av = available();
-    if (left <= need) av = av.filter((p) => have[p.pos] < NEED[p.pos]);
+    if (left <= need) { const f = av.filter((p) => have[p.pos] < NEED[p.pos]); if (f.length) av = f; }
     let best = null, bestS = Infinity;
     av.slice(0, 40).forEach((p, k) => {
       let s = k + (Math.random() - 0.5) * (3 + rd * 0.5);
@@ -104,7 +105,7 @@
     });
     return best || av[0];
   }
-  function place(i, p) { picks[i] = { id: p.id, rid: ridAt(i), keeper: false }; save(); }
+  function place(i, p) { if (!p) return; picks[i] = { id: p.id, rid: ridAt(i), keeper: false }; save(); }
 
   function step() {
     const i = nextIdx();
@@ -130,10 +131,10 @@
   }
   function undo() {
     stop();
-    const mine = picks.map((p, i) => (p && !p.keeper && mineToPick(i) ? i : -1)).filter((i) => i >= 0);
-    const from = control === "all" ? Math.max(-1, ...picks.map((p, i) => (p && !p.keeper ? i : -1))) : mine.length ? Math.max(...mine) : -1;
+    const mine = picks.map((p, i) => (p && !p.keeper && !p.fixed && mineToPick(i) ? i : -1)).filter((i) => i >= 0);
+    const from = control === "all" ? Math.max(-1, ...picks.map((p, i) => (p && !p.keeper && !p.fixed ? i : -1))) : mine.length ? Math.max(...mine) : -1;
     if (from < 0) return;
-    for (let j = from; j < NP; j++) if (picks[j] && !picks[j].keeper) picks[j] = null;
+    for (let j = from; j < NP; j++) if (picks[j] && !picks[j].keeper && !picks[j].fixed) picks[j] = null;
     save(); render();
   }
   function restart(msg) { stop(); fresh(); save(); render(); if (msg) status(msg); }
@@ -150,12 +151,14 @@
   function cell(i) {
     const p = picks[i], rid = ridAt(i), now = i === nextIdx();
     const cls = ["mk-cell", rid === ME ? "is-me" : "", now ? "is-now" : ""];
-    if (!p) return `<div class="${cls.join(" ")}"><span class="mk-no">${label(i)}</span>${now ? `<span class="mk-clock">${mineToPick(i) ? "Your pick" : "On the clock"}</span>` : ""}</div>`;
+    if (!p) return `<button type="button" data-i="${i}" class="${cls.join(" ")}" aria-label="Pick ${label(i)}, ${esc(tname(rid))}: empty. Place a player here."><span class="mk-no">${label(i)}</span>${now ? `<span class="mk-clock">${mineToPick(i) ? "Your pick" : "On the clock"}</span>` : `<span class="mk-plus" aria-hidden="true">+</span>`}</button>`;
     const pl = byId.get(p.id) || { name: "?", pos: "", team: "" };
     const parts = pl.name.split(" "), first = parts.length > 1 ? parts[0] : "", last = parts.length > 1 ? parts.slice(1).join(" ") : pl.name;
     cls.push("mk-" + pl.pos);
     if (p.keeper) cls.push("is-keeper");
-    return `<div class="${cls.join(" ")}" title="${esc(pl.name)}${p.keeper ? " (keeper)" : ""}"><span class="mk-no">${label(i)}${p.keeper ? ` <b class="mk-kp">Keeper</b>` : ""}</span><span class="mk-f">${esc(first)}</span><span class="mk-l">${esc(last)}</span><span class="mk-pt">${esc(pl.pos)} · ${esc(pl.team || "FA")}</span></div>`;
+    if (p.fixed) cls.push("is-fixed");
+    const tag = p.keeper ? ` <b class="mk-kp">Keeper</b>` : p.fixed ? ` <b class="mk-kp mk-kp--set">Set</b>` : "";
+    return `<button type="button" data-i="${i}" class="${cls.join(" ")}" title="${esc(pl.name)}${p.keeper ? " (keeper)" : p.fixed ? " (placed by you)" : ""}"><span class="mk-no">${label(i)}${tag}</span><span class="mk-f">${esc(first)}</span><span class="mk-l">${esc(last)}</span><span class="mk-pt">${esc(pl.pos)} · ${esc(pl.team || "FA")}</span>${img(byId.get(p.id))}</button>`;
   }
   function renderBoard() {
     const head = order.map((rid, k) => `<div class="mk-th ${rid === ME ? "is-me" : ""}"><span>${k + 1}</span>${esc(short(tname(rid)))}</div>`).join("");
@@ -171,14 +174,14 @@
     const rows = available().filter((p) => (posFilter.v === "All" || p.pos === posFilter.v) && (!q || p.name.toLowerCase().includes(q))).slice(0, 60);
     $("#mkAvail").innerHTML = rows.length ? rows.map((p) => {
       const w = war.get(p.id);
-      return `<li class="mk-av"><span class="mk-rk">${p.rank > 900 ? "—" : p.rank}</span><span class="mk-nm"><b>${esc(p.name)}</b> <span class="asset__pos pos-${esc(p.pos)}">${esc(p.pos)} · ${esc(p.team || "FA")}${p.age ? " · " + p.age : ""}</span></span><span class="mk-war">${w != null ? w.toFixed(2) : ""}</span>${can ? `<button type="button" class="mk-draft" data-id="${esc(p.id)}">Draft</button>` : ""}</li>`;
+      return `<li class="mk-av"><span class="mk-rk">${p.rank > 900 ? "—" : p.rank}</span>${img(p, "mk-av__img")}<span class="mk-nm"><b>${esc(p.name)}</b> <span class="asset__pos pos-${esc(p.pos)}">${esc(p.pos)} · ${esc(p.team || "FA")}${p.age ? " · " + p.age : ""}</span></span><span class="mk-war">${w != null ? w.toFixed(2) : ""}</span>${can ? `<button type="button" class="mk-draft" data-id="${esc(p.id)}">Draft</button>` : ""}</li>`;
     }).join("") : `<li class="muted">Nobody left who matches.</li>`;
   }
   function renderRoster() {
     const list = teamPicks(rosterRid).map((p) => ({ ...p, pl: byId.get(p.id) }));
     const g = {}; POS.forEach((p) => (g[p] = []));
     list.forEach((p) => g[p.pl?.pos || "WR"].push(p));
-    $("#mkRoster").innerHTML = POS.map((pos) => `<div class="mk-rg"><h4>${pos} <small class="muted">${g[pos].length}</small></h4>${g[pos].length ? g[pos].map((p) => `<div class="mk-rp"><span>${esc(p.pl?.name || "?")}</span><small class="muted">${p.keeper ? "Keeper · " : ""}Rd ${roundOf(p.i)} · ${label(p.i)}</small></div>`).join("") : `<div class="muted mk-rp">—</div>`}</div>`).join("");
+    $("#mkRoster").innerHTML = POS.map((pos) => `<div class="mk-rg"><h4>${pos} <small class="muted">${g[pos].length}</small></h4>${g[pos].length ? g[pos].map((p) => `<div class="mk-rp">${img(p.pl, "mk-rp__img")}<span>${esc(p.pl?.name || "?")}</span><small class="muted">${p.keeper ? "Keeper · " : ""}Rd ${roundOf(p.i)} · ${label(p.i)}</small></div>`).join("") : `<div class="muted mk-rp">—</div>`}</div>`).join("");
   }
   // starting lineup strength: QB, 2 RB, 2 WR, TE, 2 FLEX by Sleeper rank
   function lineup(rid) {
@@ -210,9 +213,10 @@
     $("#mkOrder").innerHTML = order.map((rid, k) => `<label class="select mk-slot"><span>Pick ${k + 1}</span><select data-slot="${k}">${rids.map((r) => `<option value="${r}" ${r === rid ? "selected" : ""}>${esc(tname(r))}${r === ME ? " (you)" : ""}</option>`).join("")}</select></label>`).join("");
     $("#mkKeep").innerHTML = order.map((rid) => {
       const rows = rowsFor(rid).sort((a, b) => b.S - a.S);
-      const show = rows.filter((r, k) => k < 7 || keep[rid].includes(r.id));
       const placed = new Map(slotted(rows.filter((r) => keep[rid].includes(r.id)).sort((a, b) => a.cost - b.cost), rid).map((r) => [r.id, r.slotR]));
-      return `<div class="mk-kt ${rid === ME ? "is-me" : ""}"><b>${esc(tname(rid))}</b><div class="mk-chips">${show.map((r) => { const on = keep[rid].includes(r.id); return `<button type="button" class="mk-chip ${on ? "is-on" : ""}" aria-pressed="${on}" data-rid="${rid}" data-id="${esc(r.id)}"><span class="pos-${esc(r.pos)}">${esc(r.pos)}</span> ${esc(r.name)} <small>Rd ${on ? placed.get(r.id) : r.cost}</small></button>`; }).join("")}</div></div>`;
+      const all = rowsFor(rid).sort((a, b) => a.cost - b.cost || b.P - a.P);
+      const sel = (k) => { const cur = keep[rid][k] || ""; return `<label class="select mk-ksel"><span>Keeper ${k + 1}${cur && placed.has(cur) ? ` · lands in Rd ${placed.get(cur)}` : ""}</span><select data-rid="${rid}" data-k="${k}"><option value="">None</option>${all.map((r) => `<option value="${esc(r.id)}" ${r.id === cur ? "selected" : ""}>${esc(r.name)} (${esc(r.pos)}) · Rd ${r.cost}</option>`).join("")}</select></label>`; };
+      return `<div class="mk-kt ${rid === ME ? "is-me" : ""}"><b>${esc(tname(rid))}${rid === ME ? " (you)" : ""}</b><div class="mk-ksels">${Array.from({ length: K.maxKeepers }, (_, k) => sel(k)).join("")}</div></div>`;
     }).join("");
   }
   function changed(what) {
@@ -227,12 +231,14 @@
     [order[k], order[was]] = [order[was], order[k]];
     changed("Draft order");
   });
-  $("#mkKeep").addEventListener("click", (e) => {
-    const b = e.target.closest(".mk-chip"); if (!b) return;
-    const { rid, id } = b.dataset, list = keep[rid];
-    if (!list.includes(id) && list.length >= K.maxKeepers) { status(`${esc(tname(rid))} already has ${K.maxKeepers} keepers. Untick one first.`); return; }
-    if (!okToReset()) return;
-    keep[rid] = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+  $("#mkKeep").addEventListener("change", (e) => {
+    const s = e.target.closest("select[data-k]"); if (!s) return;
+    if (!okToReset()) { renderSetup(); return; }
+    const { rid } = s.dataset, k = +s.dataset.k;
+    const slots = Array.from({ length: K.maxKeepers }, (_, j) => keep[rid][j] || "");
+    if (s.value) for (let j = 0; j < slots.length; j++) if (j !== k && slots[j] === s.value) slots[j] = ""; // same player twice: move him
+    slots[k] = s.value;
+    keep[rid] = slots.filter(Boolean);
     changed("Keepers");
   });
   $("#mkDefaults").addEventListener("click", () => {
@@ -244,6 +250,57 @@
     if (!okToReset()) return;
     for (let k = T - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
     changed("Draft order");
+  });
+
+  // ---------- place a specific player in any spot ----------
+  const dlg = $("#mkDlg");
+  let spot = -1, dq = "";
+  function spotList() {
+    const q = dq.trim().toLowerCase();
+    const p = picks[spot];
+    const rows = pool.filter((x) => (!q || x.name.toLowerCase().includes(q)) && !(picks.find((y) => y && y.id === x.id && y.keeper))).slice(0, 50);
+    $("#mkDlgList").innerHTML = rows.map((x) => {
+      const at = picks.findIndex((y) => y && y.id === x.id);
+      return `<li><button type="button" class="mk-dlg__p" data-id="${esc(x.id)}"><span class="mk-rk">${x.rank}</span>${img(x, "mk-av__img")}<b>${esc(x.name)}</b> <span class="asset__pos pos-${esc(x.pos)}">${esc(x.pos)} · ${esc(x.team || "FA")}</span>${at >= 0 ? `<small class="muted">${at === spot ? "here now" : "now at " + label(at) + " · moves here"}</small>` : ""}</button></li>`;
+    }).join("") || (() => {
+      const k = q && picks.find((y) => y && y.keeper && (byId.get(y.id)?.name || "").toLowerCase().includes(q));
+      return `<li class="muted">${k ? `${esc(byId.get(k.id).name)} is a keeper for ${esc(tname(k.rid))}, so he can't go anywhere else. Change keepers under "Draft order &amp; keepers".` : "Nobody matches."}</li>`;
+    })();
+    $("#mkDlgClear").hidden = !p;
+  }
+  function openSpot(i) {
+    const p = picks[i];
+    stop();
+    spot = i; dq = "";
+    $("#mkDlgTitle").textContent = `Pick ${label(i)} · ${tname(ridAt(i))}`;
+    if (p && p.keeper) {
+      $("#mkDlgSub").textContent = `${byId.get(p.id)?.name || "This player"} is a keeper here. Change keepers under "Draft order & keepers".`;
+      $("#mkDlgBody").hidden = true; $("#mkDlgClear").hidden = true;
+    } else {
+      $("#mkDlgSub").textContent = p ? `Now: ${byId.get(p.id)?.name}. Choose someone else, or clear the spot.` : "Choose who goes here. The computer works around it.";
+      $("#mkDlgBody").hidden = false; $("#mkDlgQ").value = ""; spotList();
+    }
+    dlg.showModal();
+    if (!(p && p.keeper)) $("#mkDlgQ").focus();
+  }
+  function setSpot(i, id) {
+    const old = picks.findIndex((y) => y && y.id === id);
+    if (old >= 0 && old !== i) { picks[old] = null; delete fixed[old]; }
+    picks[i] = { id, rid: ridAt(i), keeper: false, fixed: true };
+    fixed[i] = id;
+    save(); render();
+    status(`${esc(byId.get(id).name)} is set at ${label(i)} for ${esc(tname(ridAt(i)))}.${old >= 0 && old !== i ? ` His old spot, ${label(old)}, is open again.` : ""}`);
+  }
+  $("#mkBoard").addEventListener("click", (e) => { const c = e.target.closest("[data-i]"); if (c) openSpot(+c.dataset.i); });
+  $("#mkDlgQ").addEventListener("input", (e) => { dq = e.target.value; spotList(); });
+  $("#mkDlgList").addEventListener("click", (e) => { const b = e.target.closest(".mk-dlg__p"); if (!b) return; setSpot(spot, b.dataset.id); dlg.close(); });
+  $("#mkDlgClear").addEventListener("click", () => { picks[spot] = null; delete fixed[spot]; save(); render(); status(`${label(spot)} is open again.`); dlg.close(); });
+  $("#mkDlgX").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  $("#mkClearSet").addEventListener("click", () => {
+    if (!Object.keys(fixed).length) { status("You haven't placed anyone by hand."); return; }
+    for (const i of Object.keys(fixed)) if (picks[i] && picks[i].fixed) picks[i] = null;
+    fixed = {}; save(); render(); status("Removed every player you placed by hand.");
   });
 
   // ---------- controls ----------
