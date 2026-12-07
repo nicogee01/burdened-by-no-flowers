@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=36" />
-  <link rel="stylesheet" href="css/lab.css?v=36" />
-  <link rel="stylesheet" href="css/lab-tools.css?v=36" />
-  <link rel="stylesheet" href="css/redesign.css?v=36" />
+  <link rel="stylesheet" href="css/styles.css?v=37" />
+  <link rel="stylesheet" href="css/lab.css?v=37" />
+  <link rel="stylesheet" href="css/lab-tools.css?v=37" />
+  <link rel="stylesheet" href="css/redesign.css?v=37" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -471,8 +471,8 @@
         <p class="mk-status" id="mkStatus" aria-live="polite"></p>
         <details class="panel disclose mk-setup"><summary>Draft order &amp; keepers</summary>
           <div class="mk-setup__in">
-            <div class="kbar"><button type="button" class="btn-ghost" id="mkDefaults">Reset to predicted</button><button type="button" class="btn-ghost" id="mkShuffle">Random order</button><button type="button" class="btn-ghost" id="mkClearSet">Clear placed players</button></div>
-            <p class="howto">The order starts by 2026 points for, fewest points picking first. Change any pick with its dropdown. Pick up to 3 keepers per team from the dropdowns. Each option shows the round he costs; if two land in the same round, one slides back a round, and the label shows where he ends up.</p>
+            <div class="kbar"><button type="button" class="btn-ghost" id="mkDefaults">Reset to predicted</button><button type="button" class="btn-ghost" id="mkShuffle">Random order</button><button type="button" class="btn-ghost" id="mkClearSet">Clear placed players</button><label class="mk-check"><input type="checkbox" id="mkMax4" /> Allow a 4th keeper</label></div>
+            <p class="howto">The order starts by 2026 points for, fewest points picking first. Change any pick with its dropdown. Pick each team's keepers from the dropdowns; each option shows the round he costs. If two keepers cost the same round (say two free agents at 16), one moves up 3 rounds (to 13), and you choose which. With a 4th keeper allowed, a team that keeps 4 has its latest-round keeper move up 3 rounds. The label shows where each keeper lands.</p>
             <div class="mk-order" id="mkOrder"></div>
             <div class="mk-keep" id="mkKeep"></div>
           </div>
@@ -704,7 +704,7 @@
 
   <div class="tooltip" id="tip" role="status" hidden></div>
 
-  <script src="data/site-data.js?v=36"></script>
-  <script src="js/live.js?v=36" data-v="36"></script>
+  <script src="data/site-data.js?v=37"></script>
+  <script src="js/live.js?v=37" data-v="37"></script>
 </body>
 </html>

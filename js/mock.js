@@ -47,14 +47,44 @@
   const roundOf = (i) => Math.floor(i / T) + 1;
   const label = (i) => `${roundOf(i)}.${String((i % T) + 1).padStart(2, "0")}`;
 
+  // ---------- keeper rounds (league rules) ----------
+  // Two keepers in the same round: one of them (your choice) moves up 3 rounds, e.g. two free agents at 16 -> one goes to 13.
+  // A 4th keeper: your latest-round keeper moves up 3 rounds.
+  let max4 = store.get("max4", false);
+  let jump = store.get("jump", {}); // rid -> { round: player id who moves up }
+  const maxK = () => (max4 ? 4 : K.maxKeepers);
+  function placeKeepers(rid) {
+    const rows = rowsFor(rid).filter((r) => keep[rid].includes(r.id))
+      .map((r) => ({ id: r.id, name: r.name, pos: r.pos, P: r.P, cost: Math.min(r.cost, R), round: Math.min(r.cost, R), why: "" }));
+    const groups = {}, ties = [];
+    rows.forEach((r) => (groups[r.cost] = groups[r.cost] || []).push(r));
+    for (const [rd, g] of Object.entries(groups)) {
+      if (g.length < 2) continue;
+      const chosen = (jump[rid] || {})[rd];
+      const stays = [...g].sort((a, b) => (a.id === chosen) - (b.id === chosen) || b.P - a.P); // by default the better player keeps the round
+      stays.slice(1).forEach((r, k) => { r.round = Math.max(1, r.cost - 3 * (k + 1)); r.why = `shares Rd ${rd}, moves up 3`; });
+      ties.push({ rd: +rd, players: g, jumper: stays[1].id });
+    }
+    if (rows.length >= 4) {
+      const last = [...rows].sort((a, b) => b.round - a.round || a.P - b.P)[0];
+      last.round = Math.max(1, last.round - 3);
+      last.why = last.why ? last.why + ", then 3 more as the 4th keeper" : "4th keeper: latest keeper moves up 3";
+    }
+    const used = new Set(); // anything still sharing a round slides up one at a time
+    [...rows].sort((a, b) => a.round - b.round).forEach((r) => {
+      while (used.has(r.round) && r.round > 1) r.round--;
+      while (used.has(r.round)) r.round++;
+      used.add(r.round);
+    });
+    return { rows, ties };
+  }
   function keeperPicks() { // pick index -> keeper
     const at = {};
     for (const rid of rids) {
-      const rows = rowsFor(rid).filter((r) => keep[rid].includes(r.id)).sort((a, b) => a.cost - b.cost);
-      for (const r of slotted(rows, rid)) {
-        let i = pickNo(r.slotR, slotOf(rid)) - 1;
+      for (const r of placeKeepers(rid).rows) {
+        let i = pickNo(r.round, slotOf(rid)) - 1;
         while (at[i] && i < NP) i += T; // shouldn't happen, but never overwrite
-        at[i] = { id: r.id, rid, keeper: true, round: r.slotR };
+        at[i] = { id: r.id, rid, keeper: true, round: r.round };
       }
     }
     return at;
@@ -212,11 +242,10 @@
   function renderSetup() {
     $("#mkOrder").innerHTML = order.map((rid, k) => `<label class="select mk-slot"><span>Pick ${k + 1}</span><select data-slot="${k}">${rids.map((r) => `<option value="${r}" ${r === rid ? "selected" : ""}>${esc(tname(r))}${r === ME ? " (you)" : ""}</option>`).join("")}</select></label>`).join("");
     $("#mkKeep").innerHTML = order.map((rid) => {
-      const rows = rowsFor(rid).sort((a, b) => b.S - a.S);
-      const placed = new Map(slotted(rows.filter((r) => keep[rid].includes(r.id)).sort((a, b) => a.cost - b.cost), rid).map((r) => [r.id, r.slotR]));
+      const pk = placeKeepers(rid), placed = new Map(pk.rows.map((r) => [r.id, r]));
       const all = rowsFor(rid).sort((a, b) => a.cost - b.cost || b.P - a.P);
-      const sel = (k) => { const cur = keep[rid][k] || ""; return `<label class="select mk-ksel"><span>Keeper ${k + 1}${cur && placed.has(cur) ? ` · lands in Rd ${placed.get(cur)}` : ""}</span><select data-rid="${rid}" data-k="${k}"><option value="">None</option>${all.map((r) => `<option value="${esc(r.id)}" ${r.id === cur ? "selected" : ""}>${esc(r.name)} (${esc(r.pos)}) · Rd ${r.cost}</option>`).join("")}</select></label>`; };
-      return `<div class="mk-kt ${rid === ME ? "is-me" : ""}"><b>${esc(tname(rid))}${rid === ME ? " (you)" : ""}</b><div class="mk-ksels">${Array.from({ length: K.maxKeepers }, (_, k) => sel(k)).join("")}</div></div>`;
+      const sel = (k) => { const cur = keep[rid][k] || ""; return `<label class="select mk-ksel"><span>Keeper ${k + 1}${cur && placed.has(cur) ? ` · lands in Rd ${placed.get(cur).round}${placed.get(cur).round !== placed.get(cur).cost ? ` (from ${placed.get(cur).cost})` : ""}` : ""}</span><select data-rid="${rid}" data-k="${k}"><option value="">None</option>${all.map((r) => `<option value="${esc(r.id)}" ${r.id === cur ? "selected" : ""}>${esc(r.name)} (${esc(r.pos)}) · Rd ${r.cost}</option>`).join("")}</select></label>`; };
+      return `<div class="mk-kt ${rid === ME ? "is-me" : ""}"><b>${esc(tname(rid))}${rid === ME ? " (you)" : ""}</b><div class="mk-ksels">${Array.from({ length: maxK() }, (_, k) => sel(k)).join("")}</div>${pk.ties.map((t) => `<label class="select mk-jump"><span>Rd ${t.rd} tie: who moves up 3 rounds?</span><select data-jump="${rid}" data-rd="${t.rd}">${t.players.map((r) => `<option value="${esc(r.id)}" ${r.id === t.jumper ? "selected" : ""}>${esc(r.name)} → Rd ${Math.max(1, t.rd - 3)}</option>`).join("")}</select></label>`).join("")}${pk.rows.some((r) => r.why.includes("4th")) ? `<p class="mk-note">4th keeper: ${pk.rows.filter((r) => r.why.includes("4th")).map((r) => `${esc(r.name)} moves up to Rd ${r.round}`).join("")}.</p>` : ""}</div>`;
     }).join("");
   }
   function changed(what) {
@@ -235,11 +264,26 @@
     const s = e.target.closest("select[data-k]"); if (!s) return;
     if (!okToReset()) { renderSetup(); return; }
     const { rid } = s.dataset, k = +s.dataset.k;
-    const slots = Array.from({ length: K.maxKeepers }, (_, j) => keep[rid][j] || "");
+    const slots = Array.from({ length: maxK() }, (_, j) => keep[rid][j] || "");
     if (s.value) for (let j = 0; j < slots.length; j++) if (j !== k && slots[j] === s.value) slots[j] = ""; // same player twice: move him
     slots[k] = s.value;
     keep[rid] = slots.filter(Boolean);
     changed("Keepers");
+  });
+  $("#mkKeep").addEventListener("change", (e) => {
+    const s = e.target.closest("select[data-jump]"); if (!s) return;
+    if (!okToReset()) { renderSetup(); return; }
+    const rid = s.dataset.jump;
+    jump[rid] = { ...(jump[rid] || {}), [s.dataset.rd]: s.value };
+    store.set("jump", jump);
+    changed("Keeper rounds");
+  });
+  const m4 = $("#mkMax4"); m4.checked = max4;
+  m4.addEventListener("change", () => {
+    if (!okToReset()) { m4.checked = max4; return; }
+    max4 = m4.checked; store.set("max4", max4);
+    if (!max4) for (const rid of rids) keep[rid] = keep[rid].slice(0, K.maxKeepers);
+    changed("The 4th-keeper setting");
   });
   $("#mkDefaults").addEventListener("click", () => {
     if (!okToReset()) return;

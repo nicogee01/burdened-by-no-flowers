@@ -479,3 +479,8 @@ button.mk-cell:hover .mk-plus, button.mk-cell:focus-visible .mk-plus { opacity: 
 .mk-rp > small { grid-column: 2; }
 .mk-rp__img { grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: rgba(11, 31, 58, 0.06); }
 .mk-cell .mk-l { padding-right: 22px; }
+.mk-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.mk-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.mk-jump { margin-top: 8px; max-width: 360px; }
+.mk-jump select { width: 100%; }
+.mk-note { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
